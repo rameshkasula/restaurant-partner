@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { Link } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -27,12 +27,16 @@ import {
   IconBuildingStore,
   IconChevronDown,
   IconSparkles,
+  IconRefresh,
+  IconAlertCircle,
 } from "@tabler/icons-react"
 import { useTheme } from "@/components/theme-provider"
 import { cn } from "@/lib/utils"
 import { APP_PATHS } from "@/router/paths"
 import { APP_NAME } from "@/utils/constants"
 import { BrandLogo } from "@/components/BrandLogo"
+import { usePublicPricing } from "@/hooks/usePlans"
+import { type Plan, type PricingMeta } from "@/api/plans.api"
 
 // ═══════════════════════════════════════════════════════════════════════════
 // NAVBAR (shared)
@@ -131,6 +135,7 @@ function Navbar() {
           </button>
           <button
             onClick={() => setMobileOpen(!mobileOpen)}
+            aria-label="Toggle menu"
             className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-foreground"
           >
             {mobileOpen ? (
@@ -179,101 +184,51 @@ function Navbar() {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// PLAN DATA
+// HELPERS
 // ═══════════════════════════════════════════════════════════════════════════
 
-interface Plan {
-  name: string
-  tagline: string
-  monthlyPrice: number | null
-  yearlyPrice: number | null
-  priceLabel?: string
-  badge?: string
-  highlighted: boolean
-  features: { text: string; included: boolean }[]
-  cta: string
-  ctaHref: string
+function formatBillingCycleSuffix(billingCycle?: string) {
+  switch (billingCycle?.toLowerCase()) {
+    case "yearly":
+    case "annual":
+      return "/yr"
+    case "quarterly":
+      return "/qtr"
+    case "monthly":
+    default:
+      return "/mo"
+  }
 }
 
-const PLANS: Plan[] = [
-  {
-    name: "Starter",
-    tagline: "Perfect for single-outlet restaurants just getting started.",
-    monthlyPrice: 1999,
-    yearlyPrice: 1599,
-    highlighted: false,
-    cta: "Start Free Trial",
-    ctaHref: APP_PATHS.REQUEST,
-    features: [
-      { text: "1 outlet", included: true },
-      { text: "Live order tracking", included: true },
-      { text: "Digital menu (up to 50 items)", included: true },
-      { text: "Basic analytics dashboard", included: true },
-      { text: "Email support (48h response)", included: true },
-      { text: "Staff management", included: false },
-      { text: "Advanced analytics & exports", included: false },
-      { text: "Online ordering system", included: false },
-      { text: "Payment gateway integration", included: false },
-      { text: "Priority 24/7 support", included: false },
-    ],
-  },
-  {
-    name: "Pro",
-    tagline: "Built for growing brands and multi-outlet operations.",
-    monthlyPrice: 4999,
-    yearlyPrice: 3999,
-    badge: "Most Popular",
-    highlighted: true,
-    cta: "Get Started Free",
-    ctaHref: APP_PATHS.REQUEST,
-    features: [
-      { text: "Unlimited outlets", included: true },
-      { text: "Live order tracking", included: true },
-      { text: "Digital menu (unlimited items)", included: true },
-      { text: "Advanced analytics & exports", included: true },
-      { text: "Staff management & scheduling", included: true },
-      { text: "Online ordering system", included: true },
-      { text: "Payment gateway integration", included: true },
-      { text: "Priority 24/7 support", included: true },
-      { text: "Custom branding on menus", included: true },
-      { text: "Dedicated account manager", included: false },
-    ],
-  },
-  {
-    name: "Enterprise",
-    tagline: "Tailored for large chains, franchises & cloud kitchens.",
-    monthlyPrice: null,
-    yearlyPrice: null,
-    priceLabel: "Custom",
-    highlighted: false,
-    cta: "Contact Us",
-    ctaHref: APP_PATHS.REQUEST,
-    features: [
-      { text: "Unlimited outlets", included: true },
-      { text: "All Pro features included", included: true },
-      { text: "Dedicated account manager", included: true },
-      { text: "White-label solution", included: true },
-      { text: "Custom integrations (ERP, POS)", included: true },
-      { text: "SLA-backed uptime guarantee", included: true },
-      { text: "On-site onboarding & training", included: true },
-      { text: "Custom analytics & reporting", included: true },
-      { text: "Priority 24/7 support", included: true },
-      { text: "Volume-based pricing", included: true },
-    ],
-  },
-]
+function formatOutletsLabel(maxOutlets: number | null | undefined) {
+  if (maxOutlets === null || maxOutlets === undefined) return "Unlimited outlets"
+  if (maxOutlets === 1) return "1 outlet"
+  return `Up to ${maxOutlets} outlets`
+}
+
+function formatPlanPrice(plan: Plan) {
+  const symbol = plan.currencySymbol || "₹"
+  return `${symbol}${plan.price.toLocaleString("en-IN")}`
+}
 
 // ═══════════════════════════════════════════════════════════════════════════
 // HERO
 // ═══════════════════════════════════════════════════════════════════════════
 
 function PricingHero({
-  isYearly,
-  setIsYearly,
+  meta,
+  availableCycles,
+  selectedCycle,
+  setSelectedCycle,
 }: {
-  isYearly: boolean
-  setIsYearly: (v: boolean) => void
+  meta?: PricingMeta
+  availableCycles: string[]
+  selectedCycle: string
+  setSelectedCycle: (cycle: string) => void
 }) {
+  const pricingUnit =
+    meta?.pricingUnit || "Per restaurant outlet, excluding GST"
+
   return (
     <section className="relative overflow-hidden bg-gradient-to-b from-muted/20 to-background px-4 pt-32 pb-16 sm:px-6 lg:px-8">
       {/* Ambient glow */}
@@ -304,38 +259,38 @@ function PricingHero({
         </h1>
 
         <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
-          Start with a 14-day free trial. No credit card required. Switch plans
-          anytime.
+          Launch pricing built for modern restaurants. No hidden setup fees —
+          upgrade anytime as your outlets grow.
         </p>
 
-        {/* Monthly / Yearly toggle */}
-        <div className="mt-8 inline-flex items-center gap-1 rounded-full border border-border/80 bg-muted/50 p-1 shadow-sm backdrop-blur-xs">
-          <button
-            onClick={() => setIsYearly(false)}
-            className={cn(
-              "cursor-pointer rounded-full px-5 py-2 text-sm font-semibold transition-all duration-200",
-              !isYearly
-                ? "bg-background font-bold text-foreground shadow-xs ring-1 ring-border/20"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            Monthly
-          </button>
-          <button
-            onClick={() => setIsYearly(true)}
-            className={cn(
-              "flex cursor-pointer items-center gap-1.5 rounded-full px-5 py-2 text-sm font-semibold transition-all duration-200",
-              isYearly
-                ? "bg-background font-bold text-foreground shadow-xs ring-1 ring-border/20"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            Yearly
-            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-extrabold text-primary dark:bg-primary/25">
-              Save 20%
-            </span>
-          </button>
-        </div>
+        {/* Billing cycle switcher (shown only when API returns multiple billing cycles) */}
+        {availableCycles.length > 1 ? (
+          <div className="mt-8 inline-flex items-center gap-1 rounded-full border border-border/80 bg-muted/50 p-1 shadow-sm backdrop-blur-xs">
+            {availableCycles.map((cycle) => {
+              const isSelected = selectedCycle === cycle
+              const label = cycle.charAt(0).toUpperCase() + cycle.slice(1)
+              return (
+                <button
+                  key={cycle}
+                  onClick={() => setSelectedCycle(cycle)}
+                  className={cn(
+                    "cursor-pointer rounded-full px-5 py-2 text-sm font-semibold transition-all duration-200",
+                    isSelected
+                      ? "bg-background font-bold text-foreground shadow-xs ring-1 ring-border/20"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {label}
+                </button>
+              )
+            })}
+          </div>
+        ) : (
+          <div className="mt-8 inline-flex items-center gap-2 rounded-full border border-border/80 bg-muted/40 px-4 py-2 text-xs font-semibold text-muted-foreground shadow-xs backdrop-blur-xs">
+            <IconBuildingStore className="size-4 text-primary" />
+            <span>{pricingUnit}</span>
+          </div>
+        )}
       </div>
     </section>
   )
@@ -345,85 +300,206 @@ function PricingHero({
 // PLAN CARDS
 // ═══════════════════════════════════════════════════════════════════════════
 
-function PlanCards({ isYearly }: { isYearly: boolean }) {
+function PlanCardsSkeleton() {
   return (
     <section className="px-4 pb-20 sm:px-6 lg:px-8">
       <div className="mx-auto grid max-w-6xl items-stretch gap-8 lg:grid-cols-3">
-        {PLANS.map((plan) => {
-          const price = isYearly ? plan.yearlyPrice : plan.monthlyPrice
+        {[0, 1, 2].map((i) => (
+          <Card
+            key={i}
+            className="flex flex-col justify-between border border-border/80 bg-card/75 p-6"
+          >
+            <div className="space-y-4">
+              <div className="h-4 w-20 animate-pulse rounded bg-muted" />
+              <div className="h-8 w-36 animate-pulse rounded bg-muted" />
+              <div className="h-10 w-full animate-pulse rounded bg-muted/70" />
+              <div className="h-12 w-32 animate-pulse rounded bg-muted" />
+              <Separator className="my-4 border-border/40" />
+              <div className="space-y-3">
+                {[0, 1, 2, 3, 4].map((j) => (
+                  <div
+                    key={j}
+                    className="h-4 w-full animate-pulse rounded bg-muted/60"
+                  />
+                ))}
+              </div>
+            </div>
+            <div className="mt-8 h-11 w-full animate-pulse rounded-lg bg-muted" />
+          </Card>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function PlanCards({
+  plans,
+  meta,
+  isLoading,
+  isError,
+  onRetry,
+}: {
+  plans: Plan[]
+  meta?: PricingMeta
+  isLoading: boolean
+  isError: boolean
+  onRetry: () => void
+}) {
+  if (isLoading) {
+    return <PlanCardsSkeleton />
+  }
+
+  if (isError) {
+    return (
+      <section className="px-4 pb-20 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-lg">
+          <Card className="border-destructive/30 bg-card/80 text-center">
+            <CardContent className="flex flex-col items-center gap-4 px-6 py-12">
+              <div className="flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+                <IconAlertCircle className="size-6" />
+              </div>
+              <div>
+                <h2 className="text-lg font-bold text-foreground">
+                  Unable to load pricing plans
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  We couldn&apos;t fetch the latest pricing right now. Please
+                  try again in a moment.
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                onClick={onRetry}
+                className="cursor-pointer gap-2"
+              >
+                <IconRefresh className="size-4" />
+                Retry
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+    )
+  }
+
+  if (plans.length === 0) {
+    return (
+      <section className="px-4 pb-20 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-lg text-center">
+          <Card className="border-border/80 bg-card/80">
+            <CardContent className="flex flex-col items-center gap-4 px-6 py-12">
+              <IconBuildingStore className="size-10 text-muted-foreground/50" />
+              <div>
+                <h2 className="text-lg font-bold text-foreground">
+                  Pricing plans are being updated
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Reach out to our team for current launch offers and early
+                  access pricing.
+                </p>
+              </div>
+              <Link to={APP_PATHS.REQUEST}>
+                <Button className="cursor-pointer gap-1.5">
+                  <IconRocket className="size-4" />
+                  Get Early Access
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+    )
+  }
+
+  const gridColsClass =
+    plans.length === 1
+      ? "max-w-md lg:grid-cols-1"
+      : plans.length === 2
+        ? "max-w-4xl lg:grid-cols-2"
+        : "max-w-6xl lg:grid-cols-3"
+
+  const pricingUnit =
+    meta?.pricingUnit || "Per restaurant outlet, excluding GST"
+
+  return (
+    <section className="px-4 pb-20 sm:px-6 lg:px-8">
+      <div
+        className={cn(
+          "mx-auto grid items-stretch gap-8",
+          gridColsClass
+        )}
+      >
+        {plans.map((plan) => {
+          const isHighlighted = Boolean(plan.isRecommended)
+          const badgeText =
+            plan.badge || (isHighlighted ? "Recommended" : null)
+          const ctaHref = `${APP_PATHS.REQUEST}?plan=${encodeURIComponent(plan.slug)}`
+
           return (
             <Card
-              key={plan.name}
+              key={plan._id || plan.id || plan.slug}
               className={cn(
                 "relative flex flex-col justify-between overflow-visible border border-border/80 bg-card/75 backdrop-blur-xs transition-all duration-300 hover:-translate-y-2",
-                plan.highlighted
-                  ? "z-10 scale-105 border-transparent shadow-2xl ring-2 shadow-primary/15 ring-primary"
+                isHighlighted
+                  ? "z-10 border-transparent shadow-2xl ring-2 shadow-primary/15 ring-primary lg:scale-105"
                   : "hover:border-border-foreground/30 hover:shadow-xl hover:shadow-border/40"
               )}
             >
-              {plan.badge && (
+              {badgeText && (
                 <div className="absolute -top-4 left-1/2 z-20 -translate-x-1/2">
-                  <Badge className="gap-1.5 border-none bg-primary px-4.5 py-1 text-xs font-black tracking-wider text-primary-foreground uppercase shadow-lg shadow-primary/30">
-                    {plan.badge}
+                  <Badge
+                    className={cn(
+                      "gap-1.5 px-4 py-1 text-xs font-black tracking-wider uppercase whitespace-nowrap",
+                      isHighlighted
+                        ? "border-none bg-primary text-primary-foreground shadow-lg shadow-primary/30"
+                        : "border border-primary/25 bg-background text-primary shadow-sm"
+                    )}
+                  >
+                    {badgeText}
                   </Badge>
                 </div>
               )}
 
               <div>
                 <CardHeader className="pt-8 pb-5">
-                  <span
-                    className={cn(
-                      "text-xs font-bold tracking-wider uppercase",
-                      plan.highlighted
-                        ? "text-primary"
-                        : "text-muted-foreground"
-                    )}
-                  >
-                    {plan.name}
-                  </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={cn(
+                        "text-xs font-bold tracking-wider uppercase",
+                        isHighlighted
+                          ? "text-primary"
+                          : "text-muted-foreground"
+                      )}
+                    >
+                      {plan.slug || plan.name}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-muted/60 px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                      <IconBuildingStore className="size-3 text-primary" />
+                      {formatOutletsLabel(plan.maxOutlets)}
+                    </span>
+                  </div>
+
                   <CardTitle className="mt-1 text-3xl font-extrabold tracking-tight text-foreground">
                     {plan.name}
                   </CardTitle>
+
                   <CardDescription className="mt-2 min-h-[40px] text-sm leading-relaxed">
-                    {plan.tagline}
+                    {plan.description}
                   </CardDescription>
 
                   {/* Price */}
                   <div className="mt-5 flex flex-col gap-1">
                     <div className="flex items-baseline gap-1.5">
-                      {price !== null ? (
-                        <>
-                          <span className="text-5xl font-black tracking-tight text-foreground">
-                            ₹{price.toLocaleString("en-IN")}
-                          </span>
-                          <span className="text-sm font-medium text-muted-foreground">
-                            /mo
-                          </span>
-                        </>
-                      ) : (
-                        <span className="text-4xl font-extrabold text-foreground">
-                          {plan.priceLabel}
-                        </span>
-                      )}
+                      <span className="text-5xl font-black tracking-tight text-foreground">
+                        {formatPlanPrice(plan)}
+                      </span>
+                      <span className="text-sm font-medium text-muted-foreground">
+                        {formatBillingCycleSuffix(plan.billingCycle)}
+                      </span>
                     </div>
-
-                    {/* Yearly savings callout */}
-                    {isYearly && plan.monthlyPrice && plan.yearlyPrice && (
-                      <div className="mt-1 flex flex-col">
-                        <span className="text-[11px] text-muted-foreground">
-                          Billed annually (₹
-                          {(plan.yearlyPrice * 12).toLocaleString("en-IN")}/yr)
-                        </span>
-                        <span className="mt-0.5 text-[11px] font-semibold text-emerald-500">
-                          Save ₹
-                          {(
-                            (plan.monthlyPrice - plan.yearlyPrice) *
-                            12
-                          ).toLocaleString("en-IN")}{" "}
-                          per year
-                        </span>
-                      </div>
-                    )}
+                    <span className="text-[11px] text-muted-foreground">
+                      {pricingUnit}
+                    </span>
                   </div>
                 </CardHeader>
 
@@ -431,26 +507,16 @@ function PlanCards({ isYearly }: { isYearly: boolean }) {
 
                 <CardContent className="py-6">
                   <ul className="flex flex-col gap-3.5">
-                    {plan.features.map(({ text, included }) => (
-                      <li key={text} className="flex items-start gap-3">
-                        {included ? (
-                          <div className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-500 dark:bg-emerald-500/20">
-                            <IconCheck className="size-3.5" stroke={3} />
-                          </div>
-                        ) : (
-                          <div className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground/30 opacity-40">
-                            <IconX className="size-3" stroke={2} />
-                          </div>
-                        )}
-                        <span
-                          className={cn(
-                            "text-sm leading-tight",
-                            included
-                              ? "font-medium text-foreground"
-                              : "text-muted-foreground/40 line-through decoration-muted-foreground/20"
-                          )}
-                        >
-                          {text}
+                    {plan.features.map((feature, idx) => (
+                      <li
+                        key={`${plan.slug}-feat-${idx}`}
+                        className="flex items-start gap-3"
+                      >
+                        <div className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-500 dark:bg-emerald-500/20">
+                          <IconCheck className="size-3.5" stroke={3} />
+                        </div>
+                        <span className="text-sm leading-tight font-medium text-foreground">
+                          {feature}
                         </span>
                       </li>
                     ))}
@@ -459,22 +525,18 @@ function PlanCards({ isYearly }: { isYearly: boolean }) {
               </div>
 
               <CardFooter className="pt-4 pb-8">
-                <Link to={plan.ctaHref} className="w-full">
+                <Link to={ctaHref} className="w-full">
                   <Button
-                    variant={plan.highlighted ? "default" : "outline"}
+                    variant={isHighlighted ? "default" : "outline"}
                     className={cn(
                       "h-11 w-full cursor-pointer gap-1.5 text-sm font-bold transition-all duration-300",
-                      plan.highlighted
+                      isHighlighted
                         ? "border-none bg-gradient-to-r from-primary to-rose-600 text-white shadow-lg shadow-primary/20 hover:from-primary/90 hover:to-rose-600/90"
                         : "hover:border-foreground/30 hover:bg-muted"
                     )}
                   >
-                    {plan.name === "Enterprise" ? (
-                      <IconMail className="size-4" />
-                    ) : (
-                      <IconRocket className="size-4" />
-                    )}
-                    {plan.cta}
+                    <IconRocket className="size-4" />
+                    Get Started with {plan.name}
                     <IconArrowRight className="size-4" />
                   </Button>
                 </Link>
@@ -484,85 +546,17 @@ function PlanCards({ isYearly }: { isYearly: boolean }) {
         })}
       </div>
 
-      <p className="mx-auto mt-12 max-w-md rounded-full border border-border/40 bg-muted/30 px-4 py-2.5 text-center text-xs text-muted-foreground">
-        All plans include a 14-day free trial · Cancel anytime · No setup fees ·
-        Prices in INR + GST
+      <p className="mx-auto mt-12 max-w-xl rounded-full border border-border/40 bg-muted/30 px-5 py-2.5 text-center text-xs text-muted-foreground">
+        {pricingUnit} · Cancel anytime · No setup fees · Switch plans as you
+        grow
       </p>
     </section>
   )
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// COMPARISON TABLE
+// COMPARISON TABLE (dynamic from API plans)
 // ═══════════════════════════════════════════════════════════════════════════
-
-const COMPARISON_ROWS: {
-  feature: string
-  starter: boolean | string
-  pro: boolean | string
-  enterprise: boolean | string
-}[] = [
-  {
-    feature: "Number of outlets",
-    starter: "1",
-    pro: "Unlimited",
-    enterprise: "Unlimited",
-  },
-  {
-    feature: "Menu items",
-    starter: "Up to 50",
-    pro: "Unlimited",
-    enterprise: "Unlimited",
-  },
-  {
-    feature: "Live order tracking",
-    starter: true,
-    pro: true,
-    enterprise: true,
-  },
-  { feature: "Basic analytics", starter: true, pro: true, enterprise: true },
-  {
-    feature: "Advanced analytics",
-    starter: false,
-    pro: true,
-    enterprise: true,
-  },
-  { feature: "Staff management", starter: false, pro: true, enterprise: true },
-  { feature: "Online ordering", starter: false, pro: true, enterprise: true },
-  { feature: "Payment gateway", starter: false, pro: true, enterprise: true },
-  { feature: "Custom branding", starter: false, pro: true, enterprise: true },
-  {
-    feature: "White-label solution",
-    starter: false,
-    pro: false,
-    enterprise: true,
-  },
-  {
-    feature: "Dedicated manager",
-    starter: false,
-    pro: false,
-    enterprise: true,
-  },
-  {
-    feature: "ERP / POS integrations",
-    starter: false,
-    pro: false,
-    enterprise: true,
-  },
-  {
-    feature: "SLA uptime guarantee",
-    starter: false,
-    pro: false,
-    enterprise: true,
-  },
-  { feature: "On-site training", starter: false, pro: false, enterprise: true },
-  {
-    feature: "Support",
-    starter: "Email 48h",
-    pro: "24/7 chat",
-    enterprise: "Dedicated",
-  },
-]
 
 function renderCell(value: boolean | string) {
   if (typeof value === "string") {
@@ -581,7 +575,23 @@ function renderCell(value: boolean | string) {
   )
 }
 
-function ComparisonTable() {
+function ComparisonTable({ plans }: { plans: Plan[] }) {
+  const uniqueFeatures = useMemo(() => {
+    const seen = new Set<string>()
+    const list: string[] = []
+    for (const plan of plans) {
+      for (const feat of plan.features) {
+        const key = feat.trim().toLowerCase()
+        if (!key || seen.has(key)) continue
+        seen.add(key)
+        list.push(feat.trim())
+      }
+    }
+    return list
+  }, [plans])
+
+  if (plans.length === 0) return null
+
   return (
     <section className="relative overflow-hidden bg-muted/10 px-4 py-24 sm:px-6 lg:px-8">
       <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_70%_120%,rgba(199,0,54,0.04),transparent)]" />
@@ -594,7 +604,7 @@ function ComparisonTable() {
             Full Feature Breakdown
           </Badge>
           <h2 className="text-3xl font-extrabold tracking-tight text-foreground sm:text-5xl">
-            See What's Included
+            See What&apos;s Included
           </h2>
           <p className="mx-auto mt-4 max-w-2xl text-base text-muted-foreground md:text-lg">
             A side-by-side breakdown of every feature across all plans.
@@ -603,48 +613,84 @@ function ComparisonTable() {
 
         <div className="overflow-hidden rounded-2xl border border-border/60 bg-card/40 shadow-xl backdrop-blur-xs">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[700px] border-collapse text-sm">
+            <table className="w-full min-w-[640px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-border/60 bg-muted/40">
                   <th className="px-6 py-5 text-left text-sm font-bold tracking-wide text-foreground">
                     Feature
                   </th>
-                  <th className="w-[180px] px-6 py-5 text-center text-sm font-bold tracking-wide text-foreground">
-                    Starter
-                  </th>
-                  <th className="relative w-[180px] border-x border-primary/10 bg-primary/3 px-6 py-5 text-center text-sm font-bold tracking-wide text-primary dark:bg-primary/5">
-                    Pro
-                    <span className="absolute -top-1 right-2 rounded-full bg-primary px-2 py-0.5 text-[8px] font-black tracking-widest text-primary-foreground uppercase shadow-xs">
-                      POPULAR
-                    </span>
-                  </th>
-                  <th className="w-[180px] px-6 py-5 text-center text-sm font-bold tracking-wide text-foreground">
-                    Enterprise
-                  </th>
+                  {plans.map((plan) => (
+                    <th
+                      key={plan._id || plan.slug}
+                      className={cn(
+                        "relative w-[180px] px-6 py-5 text-center text-sm font-bold tracking-wide",
+                        plan.isRecommended
+                          ? "border-x border-primary/10 bg-primary/3 text-primary dark:bg-primary/5"
+                          : "text-foreground"
+                      )}
+                    >
+                      <div className="flex flex-col items-center gap-0.5">
+                        <span>{plan.name}</span>
+                        <span className="text-xs font-medium text-muted-foreground">
+                          {formatPlanPrice(plan)}
+                          {formatBillingCycleSuffix(plan.billingCycle)}
+                        </span>
+                      </div>
+                      {plan.isRecommended && (
+                        <span className="absolute top-1.5 right-2 rounded-full bg-primary px-2 py-0.5 text-[8px] font-black tracking-widest text-primary-foreground uppercase shadow-xs">
+                          POPULAR
+                        </span>
+                      )}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/30">
-                {COMPARISON_ROWS.map(
-                  ({ feature, starter, pro, enterprise }) => (
-                    <tr
-                      key={feature}
-                      className="transition-colors hover:bg-muted/30"
+                <tr className="transition-colors hover:bg-muted/30">
+                  <td className="px-6 py-4 text-sm font-semibold text-foreground">
+                    Outlets Included
+                  </td>
+                  {plans.map((plan) => (
+                    <td
+                      key={`${plan.slug}-outlets`}
+                      className={cn(
+                        "px-6 py-4 text-center",
+                        plan.isRecommended &&
+                          "border-x border-primary/10 bg-primary/3 dark:bg-primary/5"
+                      )}
                     >
-                      <td className="px-6 py-4 text-sm font-semibold text-foreground">
-                        {feature}
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        {renderCell(starter)}
-                      </td>
-                      <td className="border-x border-primary/10 bg-primary/3 px-6 py-4 text-center dark:bg-primary/5">
-                        {renderCell(pro)}
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        {renderCell(enterprise)}
-                      </td>
-                    </tr>
-                  )
-                )}
+                      {renderCell(formatOutletsLabel(plan.maxOutlets))}
+                    </td>
+                  ))}
+                </tr>
+                {uniqueFeatures.map((feature) => (
+                  <tr
+                    key={feature}
+                    className="transition-colors hover:bg-muted/30"
+                  >
+                    <td className="px-6 py-4 text-sm font-semibold text-foreground">
+                      {feature}
+                    </td>
+                    {plans.map((plan) => {
+                      const hasFeature = plan.features.some(
+                        (f) =>
+                          f.trim().toLowerCase() === feature.toLowerCase()
+                      )
+                      return (
+                        <td
+                          key={`${plan.slug}-${feature}`}
+                          className={cn(
+                            "px-6 py-4 text-center",
+                            plan.isRecommended &&
+                              "border-x border-primary/10 bg-primary/3 dark:bg-primary/5"
+                          )}
+                        >
+                          {renderCell(hasFeature)}
+                        </td>
+                      )
+                    })}
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -660,7 +706,7 @@ function ComparisonTable() {
 
 const TRUST_ITEMS = [
   { icon: IconBrandSpeedtest, label: "99.9% Uptime SLA" },
-  { icon: IconShield, label: "PCI-DSS Compliant" },
+  { icon: IconShield, label: "Secure Cloud Platform" },
   { icon: IconHeadset, label: "24/7 Founder Support" },
   { icon: IconDeviceMobile, label: "Works on Any Device" },
 ]
@@ -695,8 +741,8 @@ function TrustBar() {
 
 const FAQS = [
   {
-    q: "Is there really no credit card required for the free trial?",
-    a: "Correct — you can start your 14-day trial with just an email address. We only ask for payment details when you decide to continue after the trial.",
+    q: "Are prices per outlet or per brand?",
+    a: "Prices are per restaurant outlet, excluding applicable GST. As you add more outlets, you can upgrade to our Growth or Business plan for seamless multi-outlet management.",
   },
   {
     q: "Can I switch plans later?",
@@ -707,16 +753,12 @@ const FAQS = [
     a: "We'll notify you before any disruption. You won't be cut off suddenly — we'll work with you to find the right plan upgrade.",
   },
   {
-    q: "Do you offer discounts for NGOs or cloud kitchens?",
-    a: "Yes! We offer special pricing for NGOs, cloud kitchens, and early-stage startups. Reach out to us at hello@bistrohub.in and we'll set something up.",
+    q: "Are there any setup or onboarding fees?",
+    a: "No! All launch plans include zero setup fees, instant QR menu setup, and guided onboarding so your staff can start taking orders right away.",
   },
   {
-    q: "How does yearly billing work?",
-    a: "When you choose yearly billing, you're charged for 12 months upfront at a 20% discount. You get a full receipt and can cancel before renewal.",
-  },
-  {
-    q: "What's included in 'Need to customize'?",
-    a: "If none of the plans fit your exact needs — whether it's more outlets, a specific integration, white-labelling, or volume pricing — reach out to us directly. We build custom solutions for chains and franchises.",
+    q: "Do you offer custom plans for large chains or franchises?",
+    a: "Yes! If you operate a large restaurant chain, franchise, or cloud kitchen group and need custom integrations, white-labelling, or volume pricing, reach out to our team directly.",
   },
 ]
 
@@ -738,7 +780,7 @@ function FAQ() {
             Frequently Asked Questions
           </h2>
           <p className="mt-4 text-base text-muted-foreground md:text-lg">
-            Can't find your answer?{" "}
+            Can&apos;t find your answer?{" "}
             <Link
               to={APP_PATHS.REQUEST}
               className="font-semibold text-primary transition-colors hover:text-rose-500 hover:underline"
@@ -852,7 +894,7 @@ function CustomizeCTA() {
                   className="h-12 w-full cursor-pointer gap-2 border-white/20 px-8 font-bold text-white hover:bg-white/10 sm:w-auto"
                 >
                   <IconRocket className="size-4" />
-                  Start Free Trial
+                  Get Early Access
                 </Button>
               </Link>
             </div>
@@ -925,16 +967,54 @@ function Footer() {
 // ═══════════════════════════════════════════════════════════════════════════
 
 export default function PricingPage() {
-  const [isYearly, setIsYearly] = useState(false)
+  const { data, isLoading, isError, refetch } = usePublicPricing()
+
+  const allPlans = data?.plans ?? []
+  const meta = data?.meta
+
+  const availableCycles = useMemo(() => {
+    const cycles = Array.from(
+      new Set(
+        allPlans
+          .map((p) => p.billingCycle?.toLowerCase())
+          .filter((c): c is string => Boolean(c))
+      )
+    )
+    return cycles
+  }, [allPlans])
+
+  const [selectedCycle, setSelectedCycle] = useState<string>("monthly")
+
+  const activeCycle = availableCycles.includes(selectedCycle)
+    ? selectedCycle
+    : availableCycles[0] || "monthly"
+
+  const visiblePlans = useMemo(() => {
+    if (availableCycles.length <= 1) return allPlans
+    return allPlans.filter(
+      (p) => (p.billingCycle?.toLowerCase() || "monthly") === activeCycle
+    )
+  }, [allPlans, availableCycles.length, activeCycle])
 
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
       <main>
-        <PricingHero isYearly={isYearly} setIsYearly={setIsYearly} />
-        <PlanCards isYearly={isYearly} />
+        <PricingHero
+          meta={meta}
+          availableCycles={availableCycles}
+          selectedCycle={activeCycle}
+          setSelectedCycle={setSelectedCycle}
+        />
+        <PlanCards
+          plans={visiblePlans}
+          meta={meta}
+          isLoading={isLoading}
+          isError={isError}
+          onRetry={() => refetch()}
+        />
         <TrustBar />
-        <ComparisonTable />
+        <ComparisonTable plans={visiblePlans} />
         <FAQ />
         <CustomizeCTA />
       </main>

@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
 import { DataTable, type ColumnDef } from "@/components/DataTable/DataTable"
 import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog"
@@ -17,7 +18,9 @@ import {
   IconCircleX,
   IconRefresh,
   IconBuildingStore,
-  IconMenuOrder,
+  IconSparkles,
+  IconWorld,
+  IconLoader2,
 } from "@tabler/icons-react"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
@@ -27,6 +30,7 @@ import {
   useRestorePlan,
   useUpdatePlanStatus,
   useUpdatePlan,
+  useSeedDefaultPlans,
 } from "@/hooks/usePlans"
 import {
   type Plan,
@@ -37,7 +41,10 @@ import CreateEditPlan from "./CreateEditPlan"
 
 // ── Status badge styles ───────────────────────────────────────────────────────
 
-const STATUS_STYLES: Record<PlanStatus, { label: string; badgeClass: string; dotClass: string }> = {
+const STATUS_STYLES: Record<
+  PlanStatus,
+  { label: string; badgeClass: string; dotClass: string }
+> = {
   [PlanStatus.ACTIVE]: {
     label: "Active",
     badgeClass:
@@ -50,22 +57,17 @@ const STATUS_STYLES: Record<PlanStatus, { label: string; badgeClass: string; dot
       "bg-amber-50 text-amber-700 border-amber-200/60 dark:bg-amber-950/20 dark:text-amber-300",
     dotClass: "bg-amber-500",
   },
-  [PlanStatus.ARCHIVED]: {
-    label: "Archived",
-    badgeClass:
-      "bg-rose-50 text-rose-700 border-rose-200/60 dark:bg-rose-950/20 dark:text-rose-400",
-    dotClass: "bg-rose-500",
-  },
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function formatINR(amount: number) {
-  return `₹${amount.toLocaleString("en-IN")}`
+function formatPrice(plan: Plan) {
+  const symbol = plan.currencySymbol || "₹"
+  return `${symbol}${plan.price.toLocaleString("en-IN")}`
 }
 
-function formatLimit(val: number | null) {
-  return val === null ? (
+function formatLimit(val: number | null | undefined) {
+  return val === null || val === undefined ? (
     <span className="text-xs font-semibold text-primary">Unlimited</span>
   ) : (
     <span className="text-xs text-foreground">{val}</span>
@@ -87,19 +89,24 @@ export default function PlansPage() {
   const restoreMutation = useRestorePlan()
   const updateStatusMutation = useUpdatePlanStatus()
   const updateMutation = useUpdatePlan()
+  const seedDefaultsMutation = useSeedDefaultPlans()
 
   // ── Stats ──────────────────────────────────────────────────────────────────
   const { data: allPlans = [] } = usePlans(true)
-  const activeCount = allPlans.filter((p) => !p.isDeleted && p.status === PlanStatus.ACTIVE).length
+  const activeCount = allPlans.filter(
+    (p) => !p.isDeleted && p.status === PlanStatus.ACTIVE
+  ).length
   const deletedCount = allPlans.filter((p) => p.isDeleted).length
-  const highlightedCount = allPlans.filter((p) => p.isHighlighted && !p.isDeleted).length
+  const recommendedCount = allPlans.filter(
+    (p) => p.isRecommended && !p.isDeleted
+  ).length
 
   // ── Handlers ──────────────────────────────────────────────────────────────
   const handleStatusChange = async (plan: Plan, newStatus: string | null) => {
     if (!newStatus) return
     try {
       await updateStatusMutation.mutateAsync({
-        id: plan._id,
+        id: plan._id || plan.id || "",
         status: newStatus as PlanStatus,
       })
       toast.success("Plan status updated.")
@@ -108,19 +115,44 @@ export default function PlansPage() {
     }
   }
 
-  const handleToggleHighlight = async (plan: Plan) => {
+  const handleToggleRecommended = async (plan: Plan) => {
     try {
       await updateMutation.mutateAsync({
-        id: plan._id,
-        data: { isHighlighted: !plan.isHighlighted },
+        id: plan._id || plan.id || "",
+        data: { isRecommended: !plan.isRecommended },
       })
       toast.success(
-        plan.isHighlighted
-          ? "Removed highlight from plan."
-          : "Plan marked as highlighted."
+        plan.isRecommended
+          ? "Removed recommended highlight from plan."
+          : "Plan marked as recommended."
       )
     } catch {
-      toast.error("Failed to update highlight.")
+      toast.error("Failed to update recommended status.")
+    }
+  }
+
+  const handleTogglePublic = async (plan: Plan) => {
+    try {
+      await updateMutation.mutateAsync({
+        id: plan._id || plan.id || "",
+        data: { isPublic: !plan.isPublic },
+      })
+      toast.success(
+        plan.isPublic
+          ? "Plan hidden from public pricing page."
+          : "Plan published to public pricing page."
+      )
+    } catch {
+      toast.error("Failed to update visibility.")
+    }
+  }
+
+  const handleSeedDefaults = async () => {
+    try {
+      await seedDefaultsMutation.mutateAsync()
+      toast.success("Default launch plans synced successfully.")
+    } catch {
+      toast.error("Failed to seed default plans.")
     }
   }
 
@@ -154,28 +186,47 @@ export default function PlansPage() {
         cell: ({ row: plan }) => (
           <div className="flex flex-col gap-0.5">
             <div className="flex items-center gap-1.5">
-              <span className="text-sm font-bold text-foreground">{plan.name}</span>
-              {plan.isHighlighted && (
+              <span className="text-sm font-bold text-foreground">
+                {plan.name}
+              </span>
+              {plan.isRecommended && (
                 <IconStarFilled className="size-3 text-amber-400" />
               )}
+              {plan.badge && (
+                <Badge
+                  variant="secondary"
+                  className="px-1.5 py-0 text-[10px] font-semibold"
+                >
+                  {plan.badge}
+                </Badge>
+              )}
             </div>
-            <span className="max-w-[200px] truncate text-[11px] text-muted-foreground" title={plan.tagline}>
-              {plan.tagline}
+            <span className="text-[10px] font-mono text-muted-foreground">
+              /{plan.slug} · Order #{plan.displayOrder ?? 0}
+            </span>
+            <span
+              className="max-w-[220px] truncate text-[11px] text-muted-foreground"
+              title={plan.description}
+            >
+              {plan.description}
             </span>
           </div>
         ),
       },
       {
         header: "Pricing",
-        accessorKey: "monthlyPrice",
+        accessorKey: "price",
         sortable: true,
         cell: ({ row: plan }) => (
           <div className="flex flex-col gap-0.5 text-xs">
             <span className="font-semibold text-foreground">
-              {formatINR(plan.monthlyPrice)}<span className="font-normal text-muted-foreground">/mo</span>
+              {formatPrice(plan)}
+              <span className="font-normal text-muted-foreground">
+                /{plan.billingCycle === "yearly" ? "yr" : "mo"}
+              </span>
             </span>
-            <span className="text-muted-foreground">
-              {formatINR(plan.yearlyPrice)}<span>/mo yearly</span>
+            <span className="text-[11px] uppercase text-muted-foreground">
+              {plan.currency || "INR"} · {plan.billingCycle || "monthly"}
             </span>
           </div>
         ),
@@ -186,19 +237,11 @@ export default function PlansPage() {
         sortable: true,
         cell: ({ row: plan }) => (
           <div className="flex items-center gap-1.5">
-            <IconBuildingStore className="size-3.5 shrink-0 text-muted-foreground" stroke={1.75} />
+            <IconBuildingStore
+              className="size-3.5 shrink-0 text-muted-foreground"
+              stroke={1.75}
+            />
             {formatLimit(plan.maxOutlets)}
-          </div>
-        ),
-      },
-      {
-        header: "Menu Items",
-        accessorKey: "maxMenuItems",
-        sortable: true,
-        cell: ({ row: plan }) => (
-          <div className="flex items-center gap-1.5">
-            <IconMenuOrder className="size-3.5 shrink-0 text-muted-foreground" stroke={1.75} />
-            {formatLimit(plan.maxMenuItems)}
           </div>
         ),
       },
@@ -206,15 +249,20 @@ export default function PlansPage() {
         header: "Features",
         accessorKey: "features",
         cell: ({ row: plan }) => (
-          <div className="flex flex-col gap-1 max-w-[220px]">
+          <div className="flex max-w-[220px] flex-col gap-1">
             {plan.features.slice(0, 3).map((f, i) => (
-              <span key={i} className="flex items-center gap-1 text-[11px] text-muted-foreground">
+              <span
+                key={i}
+                className="flex items-center gap-1 text-[11px] text-muted-foreground"
+              >
                 <IconCircleCheckFilled className="size-3 shrink-0 text-primary" />
-                <span className="truncate" title={f}>{f}</span>
+                <span className="truncate" title={f}>
+                  {f}
+                </span>
               </span>
             ))}
             {plan.features.length > 3 && (
-              <span className="text-[11px] text-muted-foreground pl-4">
+              <span className="pl-4 text-[11px] text-muted-foreground">
                 +{plan.features.length - 3} more
               </span>
             )}
@@ -222,15 +270,35 @@ export default function PlansPage() {
         ),
       },
       {
-        header: "Highlighted",
-        accessorKey: "isHighlighted",
+        header: "Recommended",
+        accessorKey: "isRecommended",
         cell: ({ row: plan }) => (
           <Switch
-            checked={plan.isHighlighted}
+            checked={Boolean(plan.isRecommended)}
             disabled={plan.isDeleted}
-            onCheckedChange={() => handleToggleHighlight(plan)}
+            onCheckedChange={() => handleToggleRecommended(plan)}
             size="sm"
           />
+        ),
+      },
+      {
+        header: "Public",
+        accessorKey: "isPublic",
+        cell: ({ row: plan }) => (
+          <div className="flex items-center gap-1.5">
+            <Switch
+              checked={Boolean(plan.isPublic)}
+              disabled={plan.isDeleted}
+              onCheckedChange={() => handleTogglePublic(plan)}
+              size="sm"
+            />
+            <IconWorld
+              className={cn(
+                "size-3.5",
+                plan.isPublic ? "text-primary" : "text-muted-foreground/40"
+              )}
+            />
+          </div>
         ),
       },
       {
@@ -240,7 +308,7 @@ export default function PlansPage() {
         cell: ({ row: plan }) => {
           if (plan.isDeleted) {
             return (
-              <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-rose-600 dark:bg-rose-900/30 dark:text-rose-400">
+              <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-rose-600 uppercase dark:bg-rose-900/30 dark:text-rose-400">
                 <IconCircleX className="size-2.5" stroke={2} />
                 Deleted
               </span>
@@ -307,7 +375,12 @@ export default function PlansPage() {
         },
       },
     ],
-    [restoreMutation.isPending, updateStatusMutation, updateMutation, deleteMutation]
+    [
+      restoreMutation.isPending,
+      updateStatusMutation,
+      updateMutation,
+      deleteMutation,
+    ]
   )
 
   return (
@@ -321,6 +394,20 @@ export default function PlansPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5 text-xs"
+            onClick={handleSeedDefaults}
+            disabled={seedDefaultsMutation.isPending}
+          >
+            {seedDefaultsMutation.isPending ? (
+              <IconLoader2 className="size-3.5 animate-spin" />
+            ) : (
+              <IconSparkles className="size-3.5" />
+            )}
+            Seed Defaults
+          </Button>
           <Button
             variant="ghost"
             size="icon-sm"
@@ -351,8 +438,8 @@ export default function PlansPage() {
         />
         <StatPill
           icon={IconStarFilled}
-          label="Highlighted"
-          value={highlightedCount}
+          label="Recommended"
+          value={recommendedCount}
           iconClassName="text-amber-400"
         />
       </StatPillGroup>
@@ -363,7 +450,7 @@ export default function PlansPage() {
         data={plans}
         loading={isLoading}
         searchable
-        searchableKeys={["name", "tagline"]}
+        searchableKeys={["name", "slug", "description"]}
         searchPlaceholder="Search plans…"
         pagination
         defaultPageSize={10}
@@ -401,17 +488,29 @@ export default function PlansPage() {
           <div className="flex flex-col items-center gap-3 py-14 text-center text-muted-foreground">
             <IconStar className="size-10 opacity-20" stroke={1.25} />
             <p className="text-sm">No plans yet.</p>
-            <Button
-              size="sm"
-              className="gap-1.5"
-              onClick={() => {
-                setEditingPlan(null)
-                setFormOpen(true)
-              }}
-            >
-              <IconPlus className="size-3.5" />
-              Create First Plan
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={handleSeedDefaults}
+                disabled={seedDefaultsMutation.isPending}
+              >
+                <IconSparkles className="size-3.5" />
+                Seed Default Plans
+              </Button>
+              <Button
+                size="sm"
+                className="gap-1.5"
+                onClick={() => {
+                  setEditingPlan(null)
+                  setFormOpen(true)
+                }}
+              >
+                <IconPlus className="size-3.5" />
+                Create Plan
+              </Button>
+            </div>
           </div>
         }
       />
