@@ -49,6 +49,7 @@ const Requests = Loadable(lazy(() => import("@pages/private/requests/index")))
 const Plans = Loadable(lazy(() => import("@pages/private/plans/index")))
 const Staff = Loadable(lazy(() => import("@pages/private/Staff")))
 const Kot = Loadable(lazy(() => import("@pages/private/kot")))
+const Settings = Loadable(lazy(() => import("@pages/private/settings")))
 
 
 // Authentication check based on access token cookie
@@ -171,6 +172,10 @@ const router = createBrowserRouter([
       {
         path: APP_PATHS.KOT,
         element: <Kot />,
+      },
+      {
+        path: APP_PATHS.SETTINGS,
+        element: <Settings />,
       },
     ],
   },

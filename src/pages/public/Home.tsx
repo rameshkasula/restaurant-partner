@@ -36,7 +36,6 @@ import {
   IconMoon,
   IconStar,
   IconCheck,
-  IconBrandSpeedtest,
   IconHeadset,
   IconBuildingStore,
   IconChevronRight,
@@ -448,7 +447,6 @@ function Hero() {
 // ═══════════════════════════════════════════════════════════════════════════
 
 const PROOF_ITEMS = [
-  { icon: IconBrandSpeedtest, label: "99.9% Uptime SLA" },
   { icon: IconShield, label: "PCI-DSS Compliant" },
   { icon: IconHeadset, label: "24/7 Founder Support" },
   { icon: IconDeviceMobile, label: "Works on Any Device" },

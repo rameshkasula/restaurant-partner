@@ -9,9 +9,16 @@ interface QRCodeGeneratorProps {
   size?: number
   className?: string
   logo?: string // Optional center logo image URL
+  fileName?: string
 }
 
-export function QRCodeGenerator({ value, size = 256, className, logo }: QRCodeGeneratorProps) {
+export function QRCodeGenerator({
+  value,
+  size = 256,
+  className,
+  logo,
+  fileName,
+}: QRCodeGeneratorProps) {
   const [qrUrl, setQrUrl] = React.useState<string>("")
   const [loading, setLoading] = React.useState<boolean>(true)
   const [copied, setCopied] = React.useState<boolean>(false)
@@ -49,7 +56,7 @@ export function QRCodeGenerator({ value, size = 256, className, logo }: QRCodeGe
     if (!qrUrl) return
     const link = document.createElement("a")
     link.href = qrUrl
-    link.download = `qrcode-${Date.now()}.png`
+    link.download = fileName || `qrcode-${Date.now()}.png`
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)

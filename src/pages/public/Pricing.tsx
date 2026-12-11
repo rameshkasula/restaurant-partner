@@ -21,7 +21,6 @@ import {
   IconArrowRight,
   IconShield,
   IconHeadset,
-  IconBrandSpeedtest,
   IconDeviceMobile,
   IconMail,
   IconBuildingStore,
@@ -705,7 +704,6 @@ function ComparisonTable({ plans }: { plans: Plan[] }) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 const TRUST_ITEMS = [
-  { icon: IconBrandSpeedtest, label: "99.9% Uptime SLA" },
   { icon: IconShield, label: "Secure Cloud Platform" },
   { icon: IconHeadset, label: "24/7 Founder Support" },
   { icon: IconDeviceMobile, label: "Works on Any Device" },
@@ -715,7 +713,7 @@ function TrustBar() {
   return (
     <div className="border-y border-border/40 bg-muted/10 px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-5xl">
-        <div className="grid grid-cols-2 gap-8 md:grid-cols-4">
+        <div className="grid grid-cols-1 gap-8 sm:grid-cols-3">
           {TRUST_ITEMS.map(({ icon: Icon, label }) => (
             <div
               key={label}

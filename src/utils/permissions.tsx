@@ -115,6 +115,12 @@ export const NAV_ITEMS = [
     icon: IconUsers,
     allowedRoles: [ROLES.SUPER_ADMIN, ROLES.PLATFORM_MANAGER],
   },
+  {
+    label: "Settings",
+    path: APP_PATHS.SETTINGS,
+    icon: IconSettings,
+    allowedRoles: [ROLES.RESTAURANT_OWNER, ROLES.MANAGER],
+  },
   // {
   //   label: "KOT Info",
   //   path: APP_PATHS.KOT,

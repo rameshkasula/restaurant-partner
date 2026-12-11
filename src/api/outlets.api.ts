@@ -43,6 +43,8 @@ export interface UpdateOutletDto {
   isCustomerapp?: boolean
   gstin?: string | null
   pan?: string | null
+  isTaxRequired?: boolean
+  taxPercentage?: number
   status?: string
 }
 

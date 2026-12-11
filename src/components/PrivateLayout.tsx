@@ -115,7 +115,7 @@ export default function PrivateLayout() {
         (item) => item.path === location.pathname
       )
       if (isNavPath && !isAllowed) {
-        navigate(APP_PATHS.DASHBOARD)
+        navigate(navItems[0]?.path || APP_PATHS.DASHBOARD, { replace: true })
       }
     }
   }, [location.pathname, navItems, navigate])
