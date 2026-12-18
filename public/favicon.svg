@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">TheSmartBills</title>
+  <style>
+    .mark { fill: #C70036; }
+    @media (prefers-color-scheme: dark) {
+      .mark { fill: #FB7185; }
+    }
+  </style>
+  <path
+    class="mark"
+    fill-rule="evenodd"
+    d="M68 20 H188 A24 24 0 0 1 212 44 V236 L184 212 L156 236 L128 212 L100 236 L72 212 L44 236 V44 A24 24 0 0 1 68 20 Z
+       M80 124 L100 104 L116 120 L164 72 L184 92 L116 160 Z"
+  />
+</svg>

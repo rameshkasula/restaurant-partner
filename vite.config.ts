@@ -28,7 +28,32 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "")
 
   return {
-    plugins: [react(), tailwindcss(), VitePWA({ registerType: "autoUpdate" })],
+    plugins: [
+      react(),
+      tailwindcss(),
+      VitePWA({
+        registerType: "autoUpdate",
+        manifest: {
+          name: "TheSmartBills",
+          short_name: "TheSmartBills",
+          theme_color: "#C70036",
+          background_color: "#ffffff",
+          display: "standalone",
+          icons: [
+            {
+              src: "/icon-192.png",
+              sizes: "192x192",
+              type: "image/png",
+            },
+            {
+              src: "/icon-512.png",
+              sizes: "512x512",
+              type: "image/png",
+            },
+          ],
+        },
+      }),
+    ],
     resolve: {
       alias: dynamicAliases,
     },

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 128" width="540" height="128" role="img" aria-labelledby="title">
+  <title id="title">TheSmartBills logo (dark)</title>
+  <!-- Verified Bill Symbol -->
+  <g id="symbol" transform="translate(8 8) scale(0.4375)">
+    <path
+      fill="#C70036"
+      fill-rule="evenodd"
+      d="M68 20 H188 A24 24 0 0 1 212 44 V236 L184 212 L156 236 L128 212 L100 236 L72 212 L44 236 V44 A24 24 0 0 1 68 20 Z
+         M80 124 L100 104 L116 120 L164 72 L184 92 L116 160 Z"
+    />
+  </g>
+  <!-- Wordmark (Dark Surface) -->
+  <g id="wordmark">
+    <text
+      x="132"
+      y="84"
+      font-family="'Public Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+      font-size="58"
+      font-weight="800"
+      letter-spacing="-1.6"
+      fill="#FFFFFF"
+    >TheSmart<tspan fill="#FB7185">Bills</tspan></text>
+  </g>
+</svg>
